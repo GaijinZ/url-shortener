@@ -59,11 +59,6 @@ func (s *ShortenerImpl) Add(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if _, err := url.ParseRequestURI(original); err != nil {
-		http.Error(w, "invalid original URL", http.StatusBadRequest)
-		return
-	}
-
 	exists, err := s.shortenerRepo.Get(ctx, original)
 	if err != nil {
 		http.Error(w, "failed to check existing url", http.StatusInternalServerError)
