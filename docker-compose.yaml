@@ -1,0 +1,49 @@
+networks:
+  url_shortener_network:
+    driver: bridge
+
+services:
+  redis:
+    image: "redis:7.0-alpine"
+    container_name: "redis"
+    ports:
+      - "6379:6379"
+    networks:
+      - url_shortener_network
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  api:
+    build:
+      context: .
+      dockerfile: ./cmd/api/Dockerfile
+    container_name: "url_shortener_api"
+    ports:
+      - "9000:9000"
+    networks:
+      - url_shortener_network
+    environment:
+      - API_HOST=0.0.0.0
+      - API_PORT=9000
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - SHORT_URL_MAX_LEN=10
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  cli:
+    build:
+      context: .
+      dockerfile: ./cmd/cli/Dockerfile
+    container_name: "url_shortener_cli"
+    networks:
+      - url_shortener_network
+    environment:
+      - API_BASE=http://api:9000
+    depends_on:
+      - api
+    entrypoint: ["/cli"]
