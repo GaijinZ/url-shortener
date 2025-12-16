@@ -14,12 +14,12 @@ type CLIer interface {
 }
 
 type CLI struct {
-	API *client.APIClient
+	API client.APIClienter
 }
 
 func NewCLI(apiURL string) CLIer {
 	return &CLI{
-		API: client.NewAPIClient(apiURL).(*client.APIClient),
+		API: client.NewAPIClient(apiURL),
 	}
 }
 

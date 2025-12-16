@@ -43,8 +43,12 @@ func (s *ShortenerRepositoryImpl) Add(ctx context.Context, original, short strin
 }
 
 func (s *ShortenerRepositoryImpl) Update(ctx context.Context, short, original string) error {
-	if err := s.Add(ctx, original, short); err != nil {
-		return fmt.Errorf("failed to update url: %s, %v", short, err)
+	if err := s.redis.Set(ctx, original, short, urlExpiration); err != nil {
+		return fmt.Errorf("failed to add a original url: %s, %v", original, err)
+	}
+
+	if err := s.redis.Set(ctx, short, original, urlExpiration); err != nil {
+		return fmt.Errorf("failed to add a shorted url: %s, %v", short, err)
 	}
 
 	return nil

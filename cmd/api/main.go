@@ -17,7 +17,7 @@ import (
 )
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGINT)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	cfg, err := config.LoadFromEnv()
@@ -37,6 +37,12 @@ func main() {
 		os.Exit(1)
 	}
 
+	defer func() {
+		if err := redisClient.Close(); err != nil {
+			fmt.Printf("Failed to close Redis client: %v\n", err)
+		}
+	}()
+
 	shortenerRepo := repository.NewShortenerRepository(redisClient)
 	shortener := handler.NewShortenerHandler(cfg, shortenerRepo)
 
@@ -49,6 +55,7 @@ func main() {
 	)
 	if err != nil {
 		fmt.Printf("failed to create server: %v\n", err)
+		os.Exit(1)
 	}
 
 	go func() {
