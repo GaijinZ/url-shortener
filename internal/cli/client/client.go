@@ -44,9 +44,15 @@ func (a *APIClient) Post(path string, body any) ([]byte, error) {
 }
 
 func (c *APIClient) Put(path string, payload any) ([]byte, error) {
-	jsonData, _ := json.Marshal(payload)
+	jsonData, err := json.Marshal(payload)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal payload: %w", err)
+	}
 
-	req, _ := http.NewRequest("PUT", c.BaseURL+path, bytes.NewReader(jsonData))
+	req, err := http.NewRequest("PUT", c.BaseURL+path, bytes.NewReader(jsonData))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create request: %w", err)
+	}
 
 	req.Header.Set("Content-Type", "application/json")
 

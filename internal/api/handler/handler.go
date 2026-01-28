@@ -3,6 +3,8 @@ package handler
 import (
 	"encoding/json"
 	"fmt"
+	"html/template"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -40,11 +42,18 @@ func (s *ShortenerImpl) Add(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Limit request body size to prevent DoS
+	r.Body = http.MaxBytesReader(w, r.Body, config.RequestBodyMaxBytes)
+
 	var req models.URLRequest
 	ctx := r.Context()
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request payload", http.StatusBadRequest)
+		if err == io.EOF {
+			http.Error(w, "request body is empty", http.StatusBadRequest)
+		} else {
+			http.Error(w, "invalid request payload", http.StatusBadRequest)
+		}
 		return
 	}
 
@@ -76,6 +85,12 @@ func (s *ShortenerImpl) Add(w http.ResponseWriter, r *http.Request) {
 		shortURL, err = utils.GenerateShortURL(s.cfg.ShortURLMaxLen)
 		if err != nil {
 			http.Error(w, "failed to generate short url", http.StatusInternalServerError)
+			return
+		}
+
+		// Validate short URL length
+		if len(shortURL) > config.MaxShortPathLength {
+			http.Error(w, "generated short URL exceeds maximum length", http.StatusInternalServerError)
 			return
 		}
 
@@ -171,6 +186,12 @@ func (s *ShortenerImpl) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Validate short URL length
+	if len(short) > config.MaxShortPathLength {
+		http.Error(w, "short URL path exceeds maximum length", http.StatusBadRequest)
+		return
+	}
+
 	orginal, err := s.shortenerRepo.Get(ctx, short)
 	if err != nil {
 		http.Error(w, "failed to check existing url", http.StatusInternalServerError)
@@ -212,8 +233,16 @@ func (s *ShortenerImpl) RedirectOrPreview(w http.ResponseWriter, r *http.Request
 	}
 
 	if preview {
-		w.Header().Set("Content-Type", "text/html")
-		fmt.Fprintf(w, `<html><body>Short URL points to: <a href="%s">%s</a></body></html>`, original, original)
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		html := fmt.Sprintf(`<html><body>Short URL points to: <a href="%s">%s</a></body></html>`,
+			template.HTMLEscapeString(original),
+			template.HTMLEscapeString(original))
+		fmt.Fprint(w, html)
+		return
+	}
+
+	if !utils.IsSafeRedirectURL(original) {
+		http.Error(w, "invalid redirect target", http.StatusBadRequest)
 		return
 	}
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"time"
 )
 
 type Server struct {
@@ -53,8 +54,14 @@ func NewServer(opts ...Option) (*Server, error) {
 		return nil, fmt.Errorf("failed to create listener: %w", err)
 	}
 
+	// Configure HTTP server with security timeouts
 	s.httpServer = &http.Server{
-		Handler: s.Router,
+		Handler:           s.Router,
+		ReadTimeout:       15 * time.Second, // Max time to read request
+		WriteTimeout:      15 * time.Second, // Max time to write response
+		IdleTimeout:       60 * time.Second, // Max time for idle connections
+		ReadHeaderTimeout: 5 * time.Second,  // Max time to read headers
+		MaxHeaderBytes:    1 << 20,          // Max header size (1MB)
 	}
 
 	return s, nil
